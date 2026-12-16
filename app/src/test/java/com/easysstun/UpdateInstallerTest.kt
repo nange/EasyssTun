@@ -3,6 +3,8 @@ package com.easysstun
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+@Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.TIRAMISU])
 class UpdateInstallerTest {
 
     private lateinit var context: Context
@@ -119,6 +121,26 @@ class UpdateInstallerTest {
 
         assertEquals(
             InstallCheck.InvalidApk,
+            UpdateInstaller.verify(context, apk, 170) { archive },
+        )
+    }
+
+    @Test
+    fun verifyAcceptsMatchingSigningCertificate() {
+        val apk = apkFile()
+        val signingInfo = SigningInfo()
+        shadowOf(signingInfo).setSignatures(arrayOf(Signature("test-signature".toByteArray())))
+        val archive = PackageInfo().apply {
+            packageName = BuildConfig.APPLICATION_ID
+            longVersionCode = 170
+            this.signingInfo = signingInfo
+        }
+        shadowOf(context.packageManager)
+            .getInternalMutablePackageInfo(context.packageName)
+            .signingInfo = signingInfo
+
+        assertEquals(
+            InstallCheck.Ok,
             UpdateInstaller.verify(context, apk, 170) { archive },
         )
     }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -58,10 +59,9 @@ internal object UpdateInstaller {
         context: Context,
         apk: File,
         expectedVersionCode: Int,
-        // 可注入以便单测：PackageInfoFlags 版 getPackageArchiveInfo() 直接解析 APK，
-        // 绕过 Robolectric 的 shadow，测试只能自行提供 archive 元数据。
+        // 可注入以便单测：直接解析 APK 会绕过 Robolectric 的 shadow，测试只能自行提供 archive 元数据。
         archiveInfo: (String) -> PackageInfo? = { path ->
-            context.packageManager.getPackageArchiveInfo(path, signingFlags())
+            archivePackageInfo(context.packageManager, path)
         },
     ): InstallCheck {
         if (!apk.isFile || apk.length() <= 0L) return InstallCheck.InvalidApk
@@ -75,7 +75,7 @@ internal object UpdateInstaller {
 
         val archiveSigners = signerDigests(archive)
         val installed = runCatching {
-            packageManager.getPackageInfo(context.packageName, signingFlags())
+            installedPackageInfo(packageManager, context.packageName)
         }.getOrNull()
         val installedSigners = signerDigests(installed)
         if (archiveSigners.isEmpty() || installedSigners.isEmpty()) {
@@ -96,8 +96,27 @@ internal object UpdateInstaller {
         }
     }
 
-    private fun signingFlags(): PackageManager.PackageInfoFlags =
-        PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+    @Suppress("DEPRECATION")
+    private fun archivePackageInfo(packageManager: PackageManager, path: String): PackageInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageArchiveInfo(
+                path,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+            )
+        } else {
+            packageManager.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+        }
+
+    @Suppress("DEPRECATION")
+    private fun installedPackageInfo(packageManager: PackageManager, packageName: String): PackageInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+            )
+        } else {
+            packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        }
 
     private fun signerDigests(info: PackageInfo?): Set<String> {
         val signingInfo = info?.signingInfo ?: return emptySet()

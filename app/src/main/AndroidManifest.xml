@@ -12,6 +12,11 @@
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         android:minSdkVersion="34" />
+    <!-- API 31–32 的动态接收器不认识 RECEIVER_NOT_EXPORTED，用签名权限限制发送方。 -->
+    <permission
+        android:name="${applicationId}.permission.INTERNAL_BROADCAST"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.INTERNAL_BROADCAST" />
 
     <application
         android:name=".EasyssTunApplication"
@@ -24,6 +29,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
+        tools:targetApi="33"
         android:theme="@style/Theme">
 
         <!-- BOOT_COMPLETED 是系统发送的受保护广播，非导出接收器同样能收到；
