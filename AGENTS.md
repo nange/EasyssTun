@@ -21,7 +21,7 @@
 | JDK | 25（CI 使用 temurin 25） |
 | Kotlin | 2.3.21 |
 | Build Tools | 36.0.0 |
-| minSdk / targetSdk / compileSdk | 33 / 37 / 37 |
+| minSdk / targetSdk / compileSdk | 31 / 37 / 37 |
 | ABI | 默认仅 `arm64-v8a`（`-PabiOverride=x86_64` 可覆盖，供模拟器使用） |
 | UI 框架 | View 体系 + ViewBinding + Navigation Component（**不是 Compose**） |
 | 主要依赖 | kotlinx-serialization、kotlinx-coroutines、Material、Robolectric（测试） |
@@ -132,7 +132,7 @@ app/src/test/                 # Robolectric 单元测试（见「测试」）
 - 列表用 `RecyclerView` + `ListAdapter`/`AsyncListDiffer`；异步加载的图标/文案必须绑定到 ViewHolder，并在回收时取消。
 - 异步任务使用协程（现有代码集中在 `Dispatchers.IO`），不要引入新的线程库。
 - 字符串资源：默认英文在 `res/values/`，中文在 `res/values-zh/`，新增用户可见文案需两处同步（`translatable="false"` 的纯数值提示除外）。
-- minSdk 为 33，可以使用较新的 Android API，无需做低版本兼容分支。
+- minSdk 为 31：使用 API 32+ 的 Android API 必须加 `Build.VERSION.SDK_INT` 判断或低版本分支（接收器 flags 用 `ContextCompat.registerReceiver`，`PackageInfoFlags` 仅在 API 33+ 使用）。
 - 配置层职责：`Pref` 只做键值访问；服务器档案一律走 `ProfileStore`，分应用选择走 `AppSelectionStore`，原生配置文件走 `ProfileConfigWriter`。配置 setter 不会自动重启隧道，需要运行中的隧道重载时由调用方显式调用 `ConfigChangeNotifier.notifyChanged()`。
 - `Profile` 的端口/超时/QUIC 字段是类型化的（`Int?` / `Boolean`），旧 JSON 由 `LenientIntSerializer` / `LenientBooleanSerializer` 兼容，不要退回字符串字段。
 - native 层以 `app/libs/` 下的预编译 AAR（libeasyss、hev-socks5-tunnel）引入，本仓库无 C 源码与 NDK 构建；如需修改 native 行为，到对应上游/fork 仓库改动并发布新 AAR 后，更新 `version.properties` 锁定版本。

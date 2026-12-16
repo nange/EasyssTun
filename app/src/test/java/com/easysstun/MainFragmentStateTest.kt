@@ -29,7 +29,7 @@ import org.robolectric.shadows.ShadowVpnService
 
 /** 首页只渲染 [VpnState]：用例直接驱动进程级 [VpnController] 的状态上报，断言用户所见。 */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [Build.VERSION_CODES.TIRAMISU])
+@Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.TIRAMISU])
 class MainFragmentStateTest {
 
     private lateinit var context: Context

@@ -83,7 +83,7 @@ android {
 
     defaultConfig {
         applicationId = "com.easysstun"
-        minSdk = 33
+        minSdk = 31
         targetSdk 37
         versionCode = versionProps['versionCode'].toInteger()
         versionName = versionProps['versionName']

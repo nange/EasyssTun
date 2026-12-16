@@ -1,6 +1,7 @@
 package com.easysstun
 
 import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -45,7 +46,9 @@ class MainActivity : AppCompatActivity() {
 
         requestPermissionLauncher = registerForActivityResult(RequestPermission()) {
         }
-        requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         // 更新器状态是进程级（旋转不丢进度）；autoCheck 内部自带节流。
         val updateManager = (application as EasyssTunApplication).updateManager
