@@ -2,6 +2,12 @@
    配置表单下拉框的中文显示文案；只翻译显示数组，配对的 `*_value` 数组存持久化值，各语言保持一致。
 -->
 <resources>
+    <string-array name="easyss_outbound_list">
+        <item>自动</item>
+        <item>HTTP/2 (h2)</item>
+        <item>HTTP/3 (h3)</item>
+    </string-array>
+
     <string-array name="easyss_proxyrule_list">
         <item>自动屏蔽（跳过局域网与国内，屏蔽广告）</item>
         <item>自动（跳过局域网与国内）</item>
@@ -20,6 +26,12 @@
     <string-array name="easyss_enable_quic_list">
         <item>否</item>
         <item>是</item>
+    </string-array>
+
+    <string-array name="easyss_h3_congestion_list">
+        <item>自动</item>
+        <item>BBR</item>
+        <item>Brutal</item>
     </string-array>
 
     <string-array name="easyss_ipv6_rule_list">

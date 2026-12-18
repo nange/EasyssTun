@@ -26,6 +26,7 @@ class ServerProfileActivity : AppCompatActivity() {
     private lateinit var encryptionOptions: SpinnerOption
     private lateinit var proxyRuleOptions: SpinnerOption
     private lateinit var outboundOptions: SpinnerOption
+    private lateinit var h3CongestionOptions: SpinnerOption
     private lateinit var logLevelOptions: SpinnerOption
     private lateinit var enableQuicOptions: SpinnerOption
     private lateinit var ipv6RuleOptions: SpinnerOption
@@ -43,6 +44,8 @@ class ServerProfileActivity : AppCompatActivity() {
             binding.profileDirectFile,
             binding.profileProxyFile,
             binding.profileTimeout,
+            binding.profileH3MaxTxMbps,
+            binding.profileH3MaxRxMbps,
         )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,6 +79,11 @@ class ServerProfileActivity : AppCompatActivity() {
             R.array.easyss_outbound_list,
             R.array.easyss_outbound_list_value,
         )
+        h3CongestionOptions = bindOptions(
+            binding.profileH3Congestion,
+            R.array.easyss_h3_congestion_list,
+            R.array.easyss_h3_congestion_list_value,
+        )
         logLevelOptions = bindOptions(
             binding.profileLogLevel,
             R.array.easyss_loglevel_list,
@@ -108,7 +116,8 @@ class ServerProfileActivity : AppCompatActivity() {
         binding.profileSocksPort.setText(profile.socksPort.toFieldText())
         encryptionOptions.select(profile.encryption)
         proxyRuleOptions.select(profile.proxyRule)
-        outboundOptions.select(profile.outbound)
+        outboundOptions.select(profile.outboundProtocol())
+        h3CongestionOptions.select(profile.h3CongestionMode())
         logLevelOptions.select(profile.logLevel)
         enableQuicOptions.select(profile.enableQuic.toString())
         ipv6RuleOptions.select(profile.ipv6Rule)
@@ -117,6 +126,8 @@ class ServerProfileActivity : AppCompatActivity() {
         binding.profileDirectFile.setText(profile.directFile)
         binding.profileProxyFile.setText(profile.proxyFile)
         binding.profileTimeout.setText(profile.timeout.toFieldText())
+        binding.profileH3MaxTxMbps.setText(profile.effectiveH3MaxTxMbps().toFieldText())
+        binding.profileH3MaxRxMbps.setText(profile.effectiveH3MaxRxMbps().toFieldText())
 
         binding.deleteProfileButton.visibility = View.VISIBLE
     }
@@ -200,6 +211,7 @@ class ServerProfileActivity : AppCompatActivity() {
         val encryption = encryptionOptions.selected()
         val proxyRule = proxyRuleOptions.selected()
         val outbound = outboundOptions.selected()
+        val h3Congestion = h3CongestionOptions.selected()
         val serverNameIndication = trimmedText(binding.profileServerNameIndication)
         val customCa = trimmedText(binding.profileCustomCa)
         val directFile = trimmedText(binding.profileDirectFile)
@@ -208,6 +220,8 @@ class ServerProfileActivity : AppCompatActivity() {
         val enableQuic = enableQuicOptions.selected().toBoolean()
         val ipv6Rule = ipv6RuleOptions.selected()
         val timeoutText = trimmedText(binding.profileTimeout)
+        val h3MaxTxText = trimmedText(binding.profileH3MaxTxMbps)
+        val h3MaxRxText = trimmedText(binding.profileH3MaxRxMbps)
 
         if (server.isBlank() || serverPortText.isBlank() || password.isBlank()) {
             Toast.makeText(this, getString(R.string.error_required_fields), Toast.LENGTH_SHORT).show()
@@ -235,6 +249,21 @@ class ServerProfileActivity : AppCompatActivity() {
                     R.string.error_timeout_invalid,
                     Profile.MIN_TIMEOUT_SECONDS,
                     Profile.MAX_TIMEOUT_SECONDS
+                ),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val h3MaxTxMbps = parseH3BandwidthMbps(h3MaxTxText)
+        val h3MaxRxMbps = parseH3BandwidthMbps(h3MaxRxText)
+        if (h3MaxTxMbps == null || h3MaxRxMbps == null) {
+            Toast.makeText(
+                this,
+                getString(
+                    R.string.error_h3_bandwidth_invalid,
+                    Profile.MIN_H3_BANDWIDTH_MBPS,
+                    Profile.MAX_H3_BANDWIDTH_MBPS
                 ),
                 Toast.LENGTH_SHORT
             ).show()
@@ -283,7 +312,10 @@ class ServerProfileActivity : AppCompatActivity() {
             // 本地端口留空表示用默认值，故存解析后的值：配置档始终带具体端口。
             socksPort = socksPort ?: Profile.DEFAULT_SOCKS_PORT,
             // 超时留空表示交给 libeasyss 用自己的默认值。
-            timeout = if (timeoutText.isEmpty()) null else timeoutSeconds
+            timeout = if (timeoutText.isEmpty()) null else timeoutSeconds,
+            h3Congestion = h3Congestion,
+            h3MaxTxMbps = h3MaxTxMbps,
+            h3MaxRxMbps = h3MaxRxMbps
         )
 
         if (profileId == null) {

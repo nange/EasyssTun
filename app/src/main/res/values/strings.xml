@@ -89,11 +89,18 @@
     <string name="default_server_port" translatable="false">443</string>
     <string name="default_socks_port" translatable="false">4080</string>
     <string name="default_timeout" translatable="false">30</string>
+    <string name="default_h3_max_tx_mbps" translatable="false">30</string>
+    <string name="default_h3_max_rx_mbps" translatable="false">50</string>
     <string name="hint_sni">Server Name Indication (SNI)</string>
     <string name="hint_custom_ca">Custom CA (PEM format)</string>
     <string name="hint_timeout">Timeout (seconds)</string>
+    <string name="hint_h3_max_tx_mbps">HTTP/3 Max TX (Mbps)</string>
+    <string name="hint_h3_max_rx_mbps">HTTP/3 Max RX (Mbps)</string>
     <string name="helper_timeout">Range 15–60, default 30</string>
+    <string name="helper_h3_max_tx_mbps">HTTP/3 only; per connection, not a total cap; 1–10000 Mbps, default 30</string>
+    <string name="helper_h3_max_rx_mbps">HTTP/3 only; per connection, not a total cap; 1–10000 Mbps, default 50</string>
     <string name="error_timeout_invalid">Timeout must be a whole number of seconds (%1$d–%2$d)</string>
+    <string name="error_h3_bandwidth_invalid">HTTP/3 bandwidth must be a whole number from %1$d to %2$d Mbps</string>
     <string name="error_port_invalid">Port must be a number between 1 and 65535</string>
     <string name="error_required_fields">Server, Port, and Password cannot be empty</string>
     <string name="error_name_duplicate">A configuration named “%1$s” already exists</string>
@@ -107,6 +114,7 @@
     <string name="label_encryption_method">Encryption Method</string>
     <string name="label_proxy_rule">Proxy Rule</string>
     <string name="label_outbound_protocol">Outbound Protocol</string>
+    <string name="label_h3_congestion">HTTP/3 Congestion Control</string>
     <string name="label_log_level">Log Level</string>
     <string name="label_enable_quic">Enable QUIC</string>
     <string name="label_ipv6_rule">IPv6 Rule</string>

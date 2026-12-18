@@ -21,7 +21,7 @@ class ProfileTest {
         password = "secret123",
         encryption = "aes-256-gcm",
         proxyRule = "bypass_lan",
-        outbound = "ipv4_only",
+        outbound = "h3",
         logLevel = "debug",
         enableQuic = true,
         ipv6Rule = "ipv6_only",
@@ -31,6 +31,9 @@ class ProfileTest {
         proxyFile = "proxy_domains_list",
         socksPort = 2080,
         timeout = 45,
+        h3Congestion = "brutal",
+        h3MaxTxMbps = 120,
+        h3MaxRxMbps = 240,
     )
 
     private fun minimalProfile() = Profile(
@@ -57,6 +60,10 @@ class ProfileTest {
         assertEquals("Timeout must survive round-trip as a number", 45, decoded.timeout)
         assertEquals("The QUIC flag must survive round-trip", true, decoded.enableQuic)
         assertEquals("ipv6Rule should survive round-trip", "ipv6_only", decoded.ipv6Rule)
+        assertEquals("h3", decoded.outbound)
+        assertEquals("brutal", decoded.h3Congestion)
+        assertEquals(120, decoded.h3MaxTxMbps)
+        assertEquals(240, decoded.h3MaxRxMbps)
     }
 
     @Test
@@ -67,7 +74,7 @@ class ProfileTest {
         assertEquals("min-timeout", decoded.id)
         assertEquals("Default encryption should be chacha20-poly1305", "chacha20-poly1305", decoded.encryption)
         assertEquals("Default proxyRule should be auto", "auto", decoded.proxyRule)
-        assertEquals("Default outbound should be native", "native", decoded.outbound)
+        assertEquals("Default outbound should be auto", "auto", decoded.outbound)
         assertEquals("Default logLevel should be info", "info", decoded.logLevel)
         assertEquals("Default enableQuic should be false", false, decoded.enableQuic)
         assertEquals("Default ipv6Rule should be auto", "auto", decoded.ipv6Rule)
@@ -77,6 +84,9 @@ class ProfileTest {
         assertEquals("Default proxyFile should be empty", "", decoded.proxyFile)
         assertEquals("Default socksPort should be 4080", Profile.DEFAULT_SOCKS_PORT, decoded.socksPort)
         assertEquals("Default timeout should be 30", Profile.DEFAULT_TIMEOUT, decoded.timeout)
+        assertEquals("Default h3Congestion should be auto", "auto", decoded.h3Congestion)
+        assertEquals("Default h3MaxTxMbps should be 30", 30, decoded.h3MaxTxMbps)
+        assertEquals("Default h3MaxRxMbps should be 50", 50, decoded.h3MaxRxMbps)
     }
 
     @Test
@@ -146,6 +156,8 @@ class ProfileTest {
         // 类型化模型写出数字与布尔值，不写字符串。
         assertTrue("ports must be serialized as numbers", encoded.contains("\"serverPort\":443"))
         assertTrue("the quic flag must be serialized as a boolean", encoded.contains("\"enableQuic\":true"))
+        assertTrue("h3 bandwidth must be serialized as numbers", encoded.contains("\"h3MaxTxMbps\":120"))
+        assertTrue("h3 congestion must be serialized", encoded.contains("\"h3Congestion\":\"brutal\""))
     }
 
     // ── 旧 JSON 迁移 ───────────────────────────────────
@@ -263,6 +275,27 @@ class ProfileTest {
     }
 
     @Test
+    fun legacyJsonWithoutTransportSettings_usesAutoAndClientH3Defaults() {
+        val legacyJson = """
+            {
+                "id": "legacy-transport",
+                "name": "Legacy",
+                "server": "legacy.example.com",
+                "serverPort": 443,
+                "password": "pw",
+                "outbound": "native"
+            }
+        """.trimIndent()
+
+        val profile = appJson.decodeFromString(Profile.serializer(), legacyJson)
+
+        assertEquals("auto", profile.outboundProtocol())
+        assertEquals("auto", profile.h3CongestionMode())
+        assertEquals(30, profile.effectiveH3MaxTxMbps())
+        assertEquals(50, profile.effectiveH3MaxRxMbps())
+    }
+
+    @Test
     fun timeout_survivesSerializationRoundTrip() {
         val original = createFullProfile().copy(timeout = 45)
         val decoded = appJson.decodeFromString(Profile.serializer(), appJson.encodeToString(Profile.serializer(), original))
@@ -374,5 +407,59 @@ class ProfileTest {
         assertNull(parsePortOrNull("-1"))
         assertNull(parsePortOrNull("abc"))
         assertNull(parsePortOrNull("443.0"))
+    }
+
+    // ── 出口协议、HTTP/3 拥塞控制与带宽 ───────────────────
+
+    @Test
+    fun normalizeOutboundProtocol_mapsCanonicalValuesAliasesAndUnknown() {
+        assertEquals("auto", normalizeOutboundProtocol("auto"))
+        assertEquals("h2", normalizeOutboundProtocol(" H2 "))
+        assertEquals("h3", normalizeOutboundProtocol("h3"))
+        assertEquals("auto", normalizeOutboundProtocol("native"))
+        assertEquals("h3", normalizeOutboundProtocol("quic"))
+        assertEquals("auto", normalizeOutboundProtocol(""))
+        assertEquals("auto", normalizeOutboundProtocol("invalid"))
+    }
+
+    @Test
+    fun normalizeH3Congestion_acceptsKnownModesAndFallsBackToAuto() {
+        assertEquals("auto", normalizeH3Congestion(" AUTO "))
+        assertEquals("bbr", normalizeH3Congestion("BBR"))
+        assertEquals("brutal", normalizeH3Congestion(" brutal\n"))
+        assertEquals("auto", normalizeH3Congestion(""))
+        assertEquals("auto", normalizeH3Congestion("cubic"))
+    }
+
+    @Test
+    fun parseH3BandwidthMbps_acceptsWholeNumbersWithinRange() {
+        assertEquals(1, parseH3BandwidthMbps("1"))
+        assertEquals(10000, parseH3BandwidthMbps(" 10000 "))
+        assertEquals(120, parseH3BandwidthMbps("\t120\n"))
+    }
+
+    @Test
+    fun parseH3BandwidthMbps_rejectsBlankOutOfRangeAndNonIntegers() {
+        assertNull(parseH3BandwidthMbps(""))
+        assertNull(parseH3BandwidthMbps("   "))
+        assertNull(parseH3BandwidthMbps("0"))
+        assertNull(parseH3BandwidthMbps("-30"))
+        assertNull(parseH3BandwidthMbps("10001"))
+        assertNull(parseH3BandwidthMbps("30.5"))
+        assertNull(parseH3BandwidthMbps("30Mbps"))
+    }
+
+    @Test
+    fun effectiveH3Bandwidth_usesDefaultsForMissingOrInvalidStoredValues() {
+        val defaults = minimalProfile()
+        assertEquals(30, defaults.effectiveH3MaxTxMbps())
+        assertEquals(50, defaults.effectiveH3MaxRxMbps())
+
+        assertEquals(1, defaults.copy(h3MaxTxMbps = 1).effectiveH3MaxTxMbps())
+        assertEquals(10000, defaults.copy(h3MaxRxMbps = 10000).effectiveH3MaxRxMbps())
+        assertEquals(30, defaults.copy(h3MaxTxMbps = null).effectiveH3MaxTxMbps())
+        assertEquals(50, defaults.copy(h3MaxRxMbps = 0).effectiveH3MaxRxMbps())
+        assertEquals(30, defaults.copy(h3MaxTxMbps = 10001).effectiveH3MaxTxMbps())
+        assertEquals(50, defaults.copy(h3MaxRxMbps = -1).effectiveH3MaxRxMbps())
     }
 }

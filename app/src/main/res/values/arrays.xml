@@ -176,10 +176,24 @@
         <item>direct</item>
     </string-array>
     <string-array name="easyss_outbound_list">
-        <item>Native(h2)</item>
+        <item>Auto</item>
+        <item>HTTP/2 (h2)</item>
+        <item>HTTP/3 (h3)</item>
     </string-array>
     <string-array name="easyss_outbound_list_value">
-        <item>native</item>
+        <item>auto</item>
+        <item>h2</item>
+        <item>h3</item>
+    </string-array>
+    <string-array name="easyss_h3_congestion_list">
+        <item>Auto</item>
+        <item>BBR</item>
+        <item>Brutal</item>
+    </string-array>
+    <string-array name="easyss_h3_congestion_list_value">
+        <item>auto</item>
+        <item>bbr</item>
+        <item>brutal</item>
     </string-array>
     <string-array name="easyss_loglevel_list">
         <item>Info</item>

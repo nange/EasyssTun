@@ -147,6 +147,48 @@
                     android:entries="@array/easyss_outbound_list"
                     android:entryValues="@array/easyss_outbound_list_value" />
 
+                <TextView
+                    style="@style/SectionLabel"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/label_h3_congestion" />
+                <Spinner
+                    android:id="@+id/profile_h3_congestion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:entries="@array/easyss_h3_congestion_list"
+                    android:entryValues="@array/easyss_h3_congestion_list_value" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/hint_h3_max_tx_mbps"
+                    app:helperText="@string/helper_h3_max_tx_mbps">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/profile_h3_max_tx_mbps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="@string/default_h3_max_tx_mbps" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/hint_h3_max_rx_mbps"
+                    app:helperText="@string/helper_h3_max_rx_mbps">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/profile_h3_max_rx_mbps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="@string/default_h3_max_rx_mbps" />
+                </com.google.android.material.textfield.TextInputLayout>
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

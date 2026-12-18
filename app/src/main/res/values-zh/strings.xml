@@ -87,8 +87,13 @@
     <string name="hint_sni">服务器名称指示 (SNI)</string>
     <string name="hint_custom_ca">自定义 CA（PEM 格式）</string>
     <string name="hint_timeout">超时时间（秒）</string>
+    <string name="hint_h3_max_tx_mbps">HTTP/3 最大发送速率（Mbps）</string>
+    <string name="hint_h3_max_rx_mbps">HTTP/3 最大接收速率（Mbps）</string>
     <string name="helper_timeout">范围 15–60，默认 30</string>
+    <string name="helper_h3_max_tx_mbps">仅作用于 HTTP/3；按每条连接计，非总带宽上限；1–10000 Mbps，默认 30</string>
+    <string name="helper_h3_max_rx_mbps">仅作用于 HTTP/3；按每条连接计，非总带宽上限；1–10000 Mbps，默认 50</string>
     <string name="error_timeout_invalid">超时时间必须是整数秒（%1$d–%2$d）</string>
+    <string name="error_h3_bandwidth_invalid">HTTP/3 带宽必须是 %1$d–%2$d 之间的整数（Mbps）</string>
     <string name="error_port_invalid">端口必须是 1–65535 之间的数字</string>
     <string name="error_required_fields">服务器、端口和密码不能为空</string>
     <string name="error_name_duplicate">已存在名为“%1$s”的配置</string>
@@ -102,6 +107,7 @@
     <string name="label_encryption_method">加密方式</string>
     <string name="label_proxy_rule">代理规则</string>
     <string name="label_outbound_protocol">出口协议</string>
+    <string name="label_h3_congestion">HTTP/3 拥塞控制</string>
     <string name="label_log_level">日志级别</string>
     <string name="label_enable_quic">启用 QUIC</string>
     <string name="label_ipv6_rule">IPv6 规则</string>
