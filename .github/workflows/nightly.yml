@@ -12,14 +12,15 @@ concurrency:
 
 jobs:
   build-nightly:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Checkout main
+      - name: Checkout workflow commit
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: Set up JDK 25
         uses: actions/setup-java@v5
@@ -45,7 +46,16 @@ jobs:
             exit 1
           fi
           commit_sha="$(git rev-parse HEAD)"
-          echo "version=${base_version}-nightly.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          nightly_version="${base_version}-nightly.${GITHUB_RUN_NUMBER}"
+          tag_commit="$(git ls-remote origin "refs/tags/${nightly_version}^{}" | awk 'NR == 1 { print $1 }')"
+          if [ -z "$tag_commit" ]; then
+            tag_commit="$(git ls-remote origin "refs/tags/${nightly_version}" | awk 'NR == 1 { print $1 }')"
+          fi
+          if [ -n "$tag_commit" ] && [ "$tag_commit" != "$commit_sha" ]; then
+            echo "::error::Tag ${nightly_version} already points to ${tag_commit}; refusing to replace it with ${commit_sha}"
+            exit 1
+          fi
+          echo "version=${nightly_version}" >> "$GITHUB_OUTPUT"
           echo "commit=$commit_sha" >> "$GITHUB_OUTPUT"
           echo "short_commit=${commit_sha:0:7}" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"

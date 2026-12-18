@@ -398,6 +398,11 @@ internal class UpdateManager internal constructor(
 
         val codeNewer = asset.versionCode > currentVersionCode
         val nameNewer = isNewerVersion(currentVersionName, asset.versionName)
+        val installedNightlyBase = currentVersionName
+            .takeIf { it.contains(NIGHTLY_VERSION_MARKER) }
+            ?.substringBefore(NIGHTLY_VERSION_MARKER)
+        val sameCodeStableForNightly =
+            installedNightlyBase == asset.versionName && asset.versionCode == currentVersionCode
         val available = AvailableRelease(
             tag = release.tagName,
             versionName = asset.versionName,
@@ -410,6 +415,8 @@ internal class UpdateManager internal constructor(
         return when {
             codeNewer && nameNewer -> UpdateState.Available(available)
             !codeNewer && !nameNewer -> UpdateState.UpToDate(currentVersionName)
+            // nightly 与基线正式版共用 versionCode，versionName 却由预发布变正式，不能误报为不一致。
+            sameCodeStableForNightly -> UpdateState.UpToDate(currentVersionName)
             else -> {
                 // versionCode 与 versionName 不一致：拒绝提示安装，否则包管理器会拒装。
                 Log.w(

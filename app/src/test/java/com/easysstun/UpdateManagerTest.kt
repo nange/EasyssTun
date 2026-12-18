@@ -116,6 +116,8 @@ class UpdateManagerTest {
         scope: CoroutineScope,
         isDebug: Boolean = false,
         tunnelReady: StateFlow<Boolean> = MutableStateFlow(true),
+        currentVersionCode: Int = 169,
+        currentVersionName: String = "3.0.0-rc19.4",
         verifier: (File, Int) -> InstallCheck = { _, _ -> InstallCheck.Ok },
     ): UpdateManager = UpdateManager(
         UpdateEnvironment(
@@ -126,8 +128,8 @@ class UpdateManagerTest {
             verifier = verifier,
             clock = { NOW },
             isDebugBuild = isDebug,
-            currentVersionCode = 169,
-            currentVersionName = "3.0.0-rc19.4",
+            currentVersionCode = currentVersionCode,
+            currentVersionName = currentVersionName,
             supportedAbis = listOf("arm64-v8a"),
             tunnelReady = tunnelReady,
         )
@@ -436,6 +438,61 @@ class UpdateManagerTest {
 
         assertEquals(UpdateState.UpToDate("3.0.0-rc19.4"), manager.state.value)
         assertEquals(0, source.downloadCount)
+    }
+
+    @Test
+    fun nightlyInstallTreatsSameBaseStableAsUpToDate() = runTest {
+        val source = FakeSource(
+            release = release(tag = "v3.0.3", versionName = "3.0.3", versionCode = 174),
+        )
+        val manager = manager(
+            source,
+            this,
+            currentVersionCode = 174,
+            currentVersionName = "3.0.3-nightly.1",
+        )
+
+        manager.checkNow()
+        advanceUntilIdle()
+
+        assertEquals(UpdateState.UpToDate("3.0.3-nightly.1"), manager.state.value)
+    }
+
+    @Test
+    fun nightlyInstallOffersSameBaseStableWithNewerCode() = runTest {
+        val source = FakeSource(
+            release = release(tag = "v3.0.3", versionName = "3.0.3", versionCode = 175),
+        )
+        val manager = manager(
+            source,
+            this,
+            currentVersionCode = 174,
+            currentVersionName = "3.0.3-nightly.1",
+        )
+
+        manager.checkNow()
+        advanceUntilIdle()
+
+        assertTrue(manager.state.value is UpdateState.Available)
+    }
+
+    @Test
+    fun nightlyInstallStillRejectsDifferentBaseWithEqualCode() = runTest {
+        val source = FakeSource(
+            release = release(tag = "v3.0.4", versionName = "3.0.4", versionCode = 174),
+        )
+        val manager = manager(
+            source,
+            this,
+            currentVersionCode = 174,
+            currentVersionName = "3.0.3-nightly.1",
+        )
+
+        manager.checkNow()
+        advanceUntilIdle()
+
+        val failed = manager.state.value as UpdateState.Failed
+        assertEquals(UpdateError.MetadataMismatch, failed.error)
     }
 
     @Test
