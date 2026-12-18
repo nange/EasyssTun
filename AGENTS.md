@@ -47,7 +47,7 @@ make clean
 ## 仓库结构与关键文件
 
 ```
-version.properties            # ★ 版本号唯一来源：versionCode / versionName / libeasyssVersion / hevSocks5TunnelVersion（发版需手动递增）
+version.properties            # ★ 正式版本号唯一来源：versionCode / versionName / libeasyssVersion / hevSocks5TunnelVersion（发版需手动递增）
 app/build.gradle              # 构建配置：签名、版本读取、ABI 拆分、APK 命名、两个 AAR 的自动下载
 Makefile                      # 构建入口（见上）
 keystore.properties / local.properties  # 本地签名与 SDK 路径（均 gitignore；签名模板见 keystore.properties.example）
@@ -83,7 +83,7 @@ app/libs/                     # ★ 本地 AAR 依赖（均不入库，首次构
   libeasyss.aar               #   easyss 代理原生库
   hev-socks5-tunnel.aar       #   tun2socks 实现（上游 heiher/hev-socks5-tunnel 预编译，含 4 ABI .so + classes.jar + proguard.txt）
 app/src/test/                 # Robolectric 单元测试（见「测试」）
-.github/workflows/            # ci.yml（push/PR 到 main 跑 make check）、release.yml（v* 标签构建签名 APK 并发布）
+.github/workflows/            # ci.yml（push/PR 到 main 跑 make check）、release.yml（v* 标签正式发布）、nightly.yml（手动发布 pre-release）
 ```
 
 ## 构建机制要点
@@ -91,25 +91,26 @@ app/src/test/                 # Robolectric 单元测试（见「测试」）
 - **libeasyss.aar 自动下载**：本地不存在时，`app/build.gradle` 按 `version.properties` 的 `libeasyssVersion`（当前 `v3.0.0`）从 `nange/easyss` 的 GitHub Release 下载到 `app/libs/`；未锁定版本则调 GitHub API 取最新版。删除该文件即可触发重新下载。
 - **hev-socks5-tunnel.aar 自动下载**：机制同上，版本由 `hevSocks5TunnelVersion`（当前 `2.19.3`）锁定，来自**上游** `heiher/hev-socks5-tunnel`（上游自 `2.18.0` 起官方发布 AAR，`2.17.1` 及更早没有 aar 资产）。AAR 自包含：4 个 ABI 的 `libhev-socks5-tunnel.so`、`classes.jar`（绑定类 `hev.htproxy.TProxyService`，静态 native 方法 + 静态块 `System.loadLibrary`）与 `proguard.txt`。升级 tun2socks：更新 `hevSocks5TunnelVersion` 并删除本地 aar（新 AAR 必须带 `classes.jar`，否则 Kotlin 编译期即失败）。
 - **tun2socks JNI 契约（勿改）**：native 侧固定注册到 `hev/htproxy/TProxyService` 的类名与方法签名。App 内直接 `import hev.htproxy.TProxyService` 调用 `TProxyStartService`/`TProxyStopService`，因此本项目的 VpnService 类叫 `EasyssVpnService`（不能叫 `TProxyService`，否则遮蔽 import）。确需改类名/签名，必须用 `-DPKGNAME/-DCLSNAME` 重编 .so；契约由 `TProxyJniContractTest` 守护。
-- **签名**：优先读本地 `keystore.properties`；CI 用 `KEYSTORE_BASE64`（release.yml 解码成 `ci-keystore.jks`）配合 `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。两者都没有时 release 构建产出未签名 APK。
+- **签名**：优先读本地 `keystore.properties`；CI（release.yml / nightly.yml）用 `KEYSTORE_BASE64`（解码成 `ci-keystore.jks`）配合 `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。两者都没有时 release 构建产出未签名 APK。
 - **debug 变体**：包名后缀 `.debug`，应用名带 "(Debug)"，可与正式版共存。
 - **APK 命名**：`EasyssTun_v{versionName}_{versionCode}_{abi}_{variant}_{yyyyMMdd}.apk`。
+- **nightly 版本名**：nightly 工作流通过可选的 `-PversionNameOverride` 将 `versionName` 覆盖为 `{base}-nightly.<run_number>`；正常构建仍读 `version.properties`。nightly 不修改该文件，也不增加 `versionCode`。
 - **网络安全与备份**：全局 `usesCleartextTraffic` 已移除，`network_security_config.xml` 仅对 `127.0.0.1` / `localhost` 放行明文（本地 stats/更新代理），新增其他明文端点必须显式加入该配置。服务器档案的密码以明文存于默认 SharedPreferences，`backup_rules.xml` 与 `data_extraction_rules.xml` 均排除 `sharedpref` 域，勿把该域加回备份。
 - **应用内更新（勿破坏的对外契约）**：App 通过 `https://api.github.com/repos/nange/EasyssTun/releases/latest` 检查更新（`UpdateRelease.kt`），依赖以下约定：
   1. APK 命名必须保持上面的格式（正则见 `UpdateRelease.kt`）；只接受 `release` 变体与设备支持的 ABI，且资产名里的 `{versionName}` 必须等于 release tag 去掉前缀 `v`。
   2. `versionCode` 必须单调递增，并与 `versionName` 同时更新：两者都比当前安装版本新才提示，否则按「发布信息不一致」拒绝安装。
-  3. Release **不可**标记为 pre-release 或 draft，否则 `/releases/latest` 会跳过它，自动更新停在旧版本。
+  3. 正式通道 Release **不可**标记为 pre-release 或 draft，否则 `/releases/latest` 会跳过它，自动更新停在旧版本。nightly 则**必须**发布为 pre-release，tag 与 `versionName` 使用保留的 `-nightly.` 后缀。更新器在比较版本前还会忽略 `prerelease=true` 或 tag/资产名带该后缀的 Release；这里只认 GitHub 标记与保留后缀，不能误伤 `prerelease=false` 的 rc 正式发布。
   4. 下载到 `cacheDir/updates`，经 FileProvider（authority `${applicationId}.fileprovider`）交给系统安装器；需要 `REQUEST_INSTALL_PACKAGES` 与「安装未知应用」授权，且必须与已安装版本使用同一签名 key（换 key 后用户只能手动卸载重装）。
   5. VPN 运行时检查/下载优先走 libeasyss 本地 HTTP 代理 `127.0.0.1:{socksPort+1000}`，失败回退直连（App 自身流量被排除在 TUN 外）；debug 构建禁用更新。
   6. 自动检查由隧道就绪触发：`VpnController` 进入 `Running` 时把 `TunnelState.ready` 置 true（服务在 `waitForSocksReady` 与 `TProxyStartService` 成功后上报 `onServiceRunning`），`Pref.userWantsVpn` 只代表用户意图，不能用来判断代理可用。冷启动时隧道未就绪则挂起，就绪事件到达即检查，最多等 `LAUNCH_FALLBACK_DELAY_MS`（60s）后直连兜底（覆盖从不连 VPN 的用户）；检查失败不写 `updateLastCheckAt`，因此不消耗 24h 窗口。
-  修改资产命名或发布方式时，必须同步更新 `UpdateRelease.kt` 的正则、`UpdateReleaseTest.kt` 与本段文档。
+  修改资产命名、预发布标记或 nightly 后缀时，必须同步更新 `UpdateRelease.kt` 的正则、`UpdateReleaseTest.kt`、`UpdateManagerTest.kt` 与本段文档。
 - **Gradle wrapper 升级**：`gradlew`、`gradlew.bat`、`gradle/wrapper/gradle-wrapper.jar`、`gradle/wrapper/gradle-wrapper.properties` 四个文件必须同版本、**一起提交**（wrapper jar 入库是 Gradle 官方要求；勿在 `.gitignore` 里加裸 `wrapper` 规则，它会匹配 `gradle/wrapper/` 并让 `git add` 直接报错退出）。升级必须跑**两次** wrapper 任务：先 `./gradlew wrapper --gradle-version <新版本>`（由当前版本执行，只改 properties），再执行一次 `./gradlew wrapper`（此时由新版本执行，刷新 jar 与脚本）。脚本/jar 到底变没变一律以 `git diff` 为准。收尾校验：`./gradlew --version`，并将 `shasum -a 256 gradle/wrapper/gradle-wrapper.jar` 与 `https://services.gradle.org/distributions/gradle-<版本>-wrapper.jar.sha256` 比对。**切勿合并外部 PR 提交的 wrapper jar**，务必用可信发行版按上述步骤本地重新生成。
 
 ## 测试
 
 - 单元测试位于 `app/src/test/java/com/easysstun/`，基于 JUnit4 + Robolectric，`make test` 本地即可跑，不需要设备/模拟器。
 - 新增纯逻辑（工具类、序列化、状态管理）时应附带单元测试，测试类按被测组件命名（`XxxTest`）。
-- 现有覆盖：应用内更新（版本比较/选包/状态机/安装校验）、档案与配置层、VPN 状态机与首页状态、统计与格式化、表单/列表/日志。
+- 现有覆盖：应用内更新（版本比较/选包/通道过滤/状态机/安装校验）、档案与配置层、VPN 状态机与首页状态、统计与格式化、表单/列表/日志。
 - 两处契约必须随实现同步：`TProxyJniContractTest`（AAR 的 JNI 类名与方法签名）、`UpdateReleaseTest`（发布资产命名与选包）。
 
 ## 工作规范
@@ -200,3 +201,8 @@ app/src/test/                 # Robolectric 单元测试（见「测试」）
 1. 更新 `version.properties`（递增 `versionCode`、`versionName`，必要时同步 `libeasyssVersion` / `hevSocks5TunnelVersion`）。
 2. 合并到 `main` 分支（CI 会跑 `make check`）。
 3. 打 `v*` 格式的 git 标签并推送，Release 工作流自动构建签名 APK 并创建 GitHub Release。
+
+### Nightly 发布
+
+- 仅通过 GitHub Actions 手动运行 `Nightly` workflow，不需要修改 `version.properties`。
+- 工作流固定从 `main` 构建签名 release APK，版本名与 tag 为 `{versionName}-nightly.{run_number}`（tag 不带 `v`），并创建 GitHub pre-release；不得改成普通 Release。

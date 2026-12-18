@@ -42,6 +42,7 @@ if (useCiKeystore && !useLocalKeystore) {
     }
 }
 
+
 // 版本号（手动维护 version.properties）
 def versionPropsFile = rootProject.file("version.properties")
 def versionProps = new Properties()
@@ -56,6 +57,9 @@ def hevSocks5TunnelVersion = versionProps.getProperty('hevSocks5TunnelVersion')?
 
 // ABI 覆盖（可选）：模拟器/测试用，如 ./gradlew assembleDebug -PabiOverride=x86_64
 def abiOverride = providers.gradleProperty('abiOverride').orNull
+
+// 版本名覆盖（可选）：nightly 发布用，正常构建继续读 version.properties
+def versionNameOverride = providers.gradleProperty('versionNameOverride').orNull
 
 android {
     namespace = 'com.easysstun'
@@ -86,7 +90,7 @@ android {
         minSdk = 31
         targetSdk 37
         versionCode = versionProps['versionCode'].toInteger()
-        versionName = versionProps['versionName']
+        versionName = versionNameOverride ?: versionProps['versionName']
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

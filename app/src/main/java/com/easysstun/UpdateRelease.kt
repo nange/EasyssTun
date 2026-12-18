@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 internal const val UPDATE_REPO = "nange/EasyssTun"
 internal const val LATEST_RELEASE_API = "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
 internal const val RELEASES_PAGE = "https://github.com/$UPDATE_REPO/releases/latest"
+/** nightly 的 versionName/tag 保留标识；正式版更新器必须忽略带此标识的 Release。 */
+internal const val NIGHTLY_VERSION_MARKER = "-nightly."
 
 /** 更新器用到的 GitHub release API 字段子集。 */
 @Serializable
@@ -15,6 +17,7 @@ internal data class Release(
     val body: String? = null,
     @SerialName("html_url") val htmlUrl: String = "",
     val assets: List<ReleaseAsset> = emptyList(),
+    val prerelease: Boolean = false,
 )
 
 @Serializable
