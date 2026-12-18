@@ -380,9 +380,17 @@ internal class UpdateManager internal constructor(
     }
 
     private fun evaluate(release: Release, manual: Boolean): UpdateState {
+        if (release.prerelease || release.tagName.contains(NIGHTLY_VERSION_MARKER)) {
+            Log.i(TAG, "ignoring non-stable release ${release.tagName} (prerelease=${release.prerelease})")
+            return UpdateState.UpToDate(currentVersionName)
+        }
         val tagVersion = release.tagName.trim().trimStart('v', 'V')
         val asset = pickApk(release, supportedAbis)
             ?: return UpdateState.Failed(UpdateAction.CHECK, UpdateError.NoCompatibleAsset, manual)
+        if (asset.versionName.contains(NIGHTLY_VERSION_MARKER)) {
+            Log.i(TAG, "ignoring nightly asset ${asset.name}")
+            return UpdateState.UpToDate(currentVersionName)
+        }
         if (tagVersion.isBlank() || asset.versionName != tagVersion) {
             Log.w(TAG, "asset ${asset.name} does not match release tag ${release.tagName}")
             return UpdateState.Failed(UpdateAction.CHECK, UpdateError.MetadataMismatch, manual)

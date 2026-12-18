@@ -56,6 +56,7 @@ class UpdateManagerTest {
         versionName: String = "3.0.0-rc20",
         versionCode: Int = 170,
         abi: String = "arm64-v8a",
+        prerelease: Boolean = false,
     ): Release {
         val assetName = "EasyssTun_v${versionName}_${versionCode}_${abi}_release_20261030.apk"
         return Release(
@@ -70,6 +71,7 @@ class UpdateManagerTest {
                     digest = "sha256:" + "ab".repeat(32),
                 ),
             ),
+            prerelease = prerelease,
         )
     }
 
@@ -379,6 +381,61 @@ class UpdateManagerTest {
         assertEquals("3.0.0-rc20", state.release.versionName)
         assertEquals("v3.0.0-rc20", state.release.tag)
         assertEquals(170, (manager.state.value as UpdateState.Available).release.versionCode)
+    }
+
+    @Test
+    fun autoCheckIgnoresPrerelease() = runTest {
+        val source = FakeSource(
+            release = release(
+                tag = "3.0.3-nightly.42",
+                versionName = "3.0.3-nightly.42",
+                versionCode = 200,
+                prerelease = true,
+            ),
+        )
+        val manager = manager(source, this)
+
+        manager.autoCheck()
+        advanceUntilIdle()
+
+        assertEquals(UpdateState.UpToDate("3.0.0-rc19.4"), manager.state.value)
+        assertEquals(0, source.downloadCount)
+    }
+
+    @Test
+    fun manualCheckIgnoresNightlyTagWithoutPrereleaseFlag() = runTest {
+        val source = FakeSource(
+            release = release(
+                tag = "3.0.3-nightly.42",
+                versionName = "3.0.3-nightly.42",
+                versionCode = 200,
+            ),
+        )
+        val manager = manager(source, this)
+
+        manager.checkNow()
+        advanceUntilIdle()
+
+        assertEquals(UpdateState.UpToDate("3.0.0-rc19.4"), manager.state.value)
+        assertEquals(0, source.downloadCount)
+    }
+
+    @Test
+    fun nightlyAssetNameIsIgnoredEvenWithStableTag() = runTest {
+        val source = FakeSource(
+            release = release(
+                tag = "v3.0.3",
+                versionName = "3.0.3-nightly.42",
+                versionCode = 200,
+            ),
+        )
+        val manager = manager(source, this)
+
+        manager.checkNow()
+        advanceUntilIdle()
+
+        assertEquals(UpdateState.UpToDate("3.0.0-rc19.4"), manager.state.value)
+        assertEquals(0, source.downloadCount)
     }
 
     @Test

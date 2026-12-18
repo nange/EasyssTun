@@ -1,6 +1,7 @@
 package com.easysstun
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,6 +59,7 @@ class UpdateReleaseTest {
         assertNotNull(release)
         assertEquals("v3.0.0-rc19.4", release!!.tagName)
         assertEquals("release notes", release.body)
+        assertFalse(release.prerelease)
         assertEquals(
             "https://github.com/nange/EasyssTun/releases/tag/v3.0.0-rc19.4",
             release.htmlUrl,
@@ -74,6 +76,22 @@ class UpdateReleaseTest {
     fun malformedJsonIsRejected() {
         assertNull(decodeRelease("not json"))
         assertNull(decodeRelease("{}"))
+    }
+
+    @Test
+    fun decodesPrereleaseFlag() {
+        val release = decodeRelease(
+            """{"tag_name":"3.0.3-nightly.42","prerelease":true,"assets":[]}""",
+        )
+        assertNotNull(release)
+        assertTrue(release!!.prerelease)
+    }
+
+    @Test
+    fun missingPrereleaseFlagDefaultsToStable() {
+        val release = decodeRelease("""{"tag_name":"v3.0.0","assets":[]}""")
+        assertNotNull(release)
+        assertFalse(release!!.prerelease)
     }
 
     @Test

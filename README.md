@@ -31,6 +31,13 @@ Windows 下同样可以直接 `make build`（Makefile 会按平台自动选择 w
 
 也可直接在Release页面下载编译好的APK文件。
 
+## Nightly 构建
+
+仓库提供仅手动触发的 Nightly Release：在 GitHub Actions 中运行 `Nightly` workflow，它会从 `main` 构建签名的 `release` APK，版本名与 tag 为 `{versionName}-nightly.{run_number}`，并发布为 GitHub Pre-release。
+
+- nightly 不修改 `version.properties`，也不增加 `versionCode`；与正式版共用包名和签名，是供手动安装的预发布版本，不提供 nightly 自动更新。
+- 正式版客户端通过 `/releases/latest` 检查更新，不会收到 pre-release。不要把 nightly 改成普通 Release，也不要把 `-nightly.` 后缀用于正式版本。
+
 ## 应用内更新
 
 App 内置更新检查，无需再到 Release 页面手动找包：
@@ -41,7 +48,7 @@ App 内置更新检查，无需再到 Release 页面手动找包：
 - VPN 已连接时，检查与下载会优先走 libeasyss 的本地 HTTP 代理，代理不可用时回退直连；安装会关闭 App 并断开当前 VPN，装完重新打开即可。
 - 调试构建（包名 `.debug`）不启用更新功能。
 
-> 维护者注意：应用内更新依赖 Release 资产命名 `EasyssTun_v{versionName}_{versionCode}_{abi}_{variant}_{yyyyMMdd}.apk`、tag 与 `versionName` 一致、`versionCode` 递增，且 Release 不能标记为 pre-release/draft。详见 `AGENTS.md` 的「应用内更新」约定。
+> 维护者注意：应用内更新依赖 Release 资产命名 `EasyssTun_v{versionName}_{versionCode}_{abi}_{variant}_{yyyyMMdd}.apk`、tag 与 `versionName` 一致、`versionCode` 递增，且正式通道 Release 不能标记为 pre-release/draft；nightly 必须发布为 pre-release，且 tag 不带 `v` 前缀。详见 `AGENTS.md` 的「应用内更新」约定。
 
 ## 升级 tun2socks
 
