@@ -98,7 +98,7 @@ app/src/test/                 # Robolectric 单元测试（见「测试」）
 - **网络安全与备份**：全局 `usesCleartextTraffic` 已移除，`network_security_config.xml` 仅对 `127.0.0.1` / `localhost` 放行明文（本地 stats/更新代理），新增其他明文端点必须显式加入该配置。服务器档案的密码以明文存于默认 SharedPreferences，`backup_rules.xml` 与 `data_extraction_rules.xml` 均排除 `sharedpref` 域，勿把该域加回备份。
 - **应用内更新（勿破坏的对外契约）**：App 通过 `https://api.github.com/repos/nange/EasyssTun/releases/latest` 检查更新（`UpdateRelease.kt`），依赖以下约定：
   1. APK 命名必须保持上面的格式（正则见 `UpdateRelease.kt`）；只接受 `release` 变体与设备支持的 ABI，且资产名里的 `{versionName}` 必须等于 release tag 去掉前缀 `v`。
-  2. `versionCode` 必须单调递增，并与 `versionName` 同时更新：两者都比当前安装版本新才提示，否则按「发布信息不一致」拒绝安装。
+  2. `versionCode` 必须单调递增，并与 `versionName` 同时更新：两者都比当前安装版本新才提示，否则按「发布信息不一致」拒绝安装。nightly 与同基线正式版共用 `versionCode`，所以当当前安装版本是 nightly、正式版基线相同且 `versionCode` 相等时按「已是最新」处理，不能误报为不一致。
   3. 正式通道 Release **不可**标记为 pre-release 或 draft，否则 `/releases/latest` 会跳过它，自动更新停在旧版本。nightly 则**必须**发布为 pre-release，tag 与 `versionName` 使用保留的 `-nightly.` 后缀。更新器在比较版本前还会忽略 `prerelease=true` 或 tag/资产名带该后缀的 Release；这里只认 GitHub 标记与保留后缀，不能误伤 `prerelease=false` 的 rc 正式发布。
   4. 下载到 `cacheDir/updates`，经 FileProvider（authority `${applicationId}.fileprovider`）交给系统安装器；需要 `REQUEST_INSTALL_PACKAGES` 与「安装未知应用」授权，且必须与已安装版本使用同一签名 key（换 key 后用户只能手动卸载重装）。
   5. VPN 运行时检查/下载优先走 libeasyss 本地 HTTP 代理 `127.0.0.1:{socksPort+1000}`，失败回退直连（App 自身流量被排除在 TUN 外）；debug 构建禁用更新。
@@ -205,4 +205,5 @@ app/src/test/                 # Robolectric 单元测试（见「测试」）
 ### Nightly 发布
 
 - 仅通过 GitHub Actions 手动运行 `Nightly` workflow，不需要修改 `version.properties`。
-- 工作流固定从 `main` 构建签名 release APK，版本名与 tag 为 `{versionName}-nightly.{run_number}`（tag 不带 `v`），并创建 GitHub pre-release；不得改成普通 Release。
+- 工作流只允许从 `main` 运行，checkout 该次运行的 `github.sha` 以固定重跑所用的提交；目标 tag 已指向其他提交时直接失败，不覆盖已有 Release。
+- 工作流用该提交的签名 release APK 构建，版本名与 tag 为 `{versionName}-nightly.{run_number}`（tag 不带 `v`），并创建 GitHub pre-release；不得改成普通 Release。
