@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Spinner
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -85,6 +86,8 @@ class ServerProfileActivityTest {
         activity.field(R.id.profile_direct_file).setText(" example.org\n")
         activity.field(R.id.profile_proxy_file).setText(" example.net ")
         activity.field(R.id.profile_timeout).setText(" 45 ")
+        activity.field(R.id.profile_h3_max_tx_mbps).setText(" 120 ")
+        activity.field(R.id.profile_h3_max_rx_mbps).setText(" 240 ")
 
         activity.save()
 
@@ -99,6 +102,8 @@ class ServerProfileActivityTest {
         assertEquals("example.org", saved.directFile)
         assertEquals("example.net", saved.proxyFile)
         assertEquals(45, saved.timeout)
+        assertEquals(120, saved.h3MaxTxMbps)
+        assertEquals(240, saved.h3MaxRxMbps)
     }
 
     @Test
@@ -225,10 +230,13 @@ class ServerProfileActivityTest {
             password = "secret",
             encryption = "aes-256-gcm",
             proxyRule = "direct",
-            outbound = "native",
+            outbound = "h3",
             logLevel = "debug",
             enableQuic = true,
             ipv6Rule = "disable",
+            h3Congestion = "brutal",
+            h3MaxTxMbps = 120,
+            h3MaxRxMbps = 240,
         )
         ProfileStore.get(ApplicationProvider.getApplicationContext()).add(profile)
 
@@ -238,10 +246,123 @@ class ServerProfileActivityTest {
         val saved = ProfileStore.get(activity).all().single()
         assertEquals("aes-256-gcm", saved.encryption)
         assertEquals("direct", saved.proxyRule)
-        assertEquals("native", saved.outbound)
+        assertEquals("h3", saved.outbound)
         assertEquals("debug", saved.logLevel)
         assertEquals(true, saved.enableQuic)
         assertEquals("disable", saved.ipv6Rule)
+        assertEquals("brutal", saved.h3Congestion)
+        assertEquals(120, saved.h3MaxTxMbps)
+        assertEquals(240, saved.h3MaxRxMbps)
+    }
+
+    @Test
+    fun newProfile_prefillsAndSavesHttp3Defaults() {
+        val activity = launch()
+
+        assertEquals("30", activity.field(R.id.profile_h3_max_tx_mbps).text.toString())
+        assertEquals("50", activity.field(R.id.profile_h3_max_rx_mbps).text.toString())
+        assertEquals(
+            "Outbound protocol should default to auto",
+            0,
+            activity.findViewById<Spinner>(R.id.profile_outbound).selectedItemPosition,
+        )
+        assertEquals(
+            "HTTP/3 congestion should default to auto",
+            0,
+            activity.findViewById<Spinner>(R.id.profile_h3_congestion).selectedItemPosition,
+        )
+
+        activity.fillRequired()
+        activity.save()
+
+        val saved = ProfileStore.get(activity).all().single()
+        assertEquals("auto", saved.outbound)
+        assertEquals("auto", saved.h3Congestion)
+        assertEquals(30, saved.h3MaxTxMbps)
+        assertEquals(50, saved.h3MaxRxMbps)
+    }
+
+    @Test
+    fun save_storesSelectedTransportAndHttp3Settings() {
+        val activity = launch()
+        activity.fillRequired()
+        activity.findViewById<Spinner>(R.id.profile_outbound).setSelection(1)
+        activity.findViewById<Spinner>(R.id.profile_h3_congestion).setSelection(1)
+        activity.field(R.id.profile_h3_max_tx_mbps).setText("77")
+        activity.field(R.id.profile_h3_max_rx_mbps).setText("88")
+
+        activity.save()
+
+        val saved = ProfileStore.get(activity).all().single()
+        assertEquals("h2", saved.outbound)
+        assertEquals("bbr", saved.h3Congestion)
+        assertEquals(77, saved.h3MaxTxMbps)
+        assertEquals(88, saved.h3MaxRxMbps)
+    }
+
+    @Test
+    fun edit_legacyNativeOutboundDisplaysAndSavesAuto() {
+        val profile = Profile(
+            id = "legacy-outbound",
+            name = "Server",
+            server = "example.com",
+            serverPort = 443,
+            password = "secret",
+            outbound = "native",
+        )
+        ProfileStore.get(ApplicationProvider.getApplicationContext()).add(profile)
+
+        val activity = launch(profileId = profile.id)
+
+        assertEquals(
+            "Legacy native outbound should be shown as auto",
+            0,
+            activity.findViewById<Spinner>(R.id.profile_outbound).selectedItemPosition,
+        )
+        assertEquals("30", activity.field(R.id.profile_h3_max_tx_mbps).text.toString())
+        assertEquals("50", activity.field(R.id.profile_h3_max_rx_mbps).text.toString())
+
+        activity.save()
+
+        assertEquals("auto", ProfileStore.get(activity).all().single().outbound)
+    }
+
+    @Test
+    fun save_rejectsHttp3BandwidthOutsideTheNativeRange() {
+        val activity = launch()
+        activity.fillRequired()
+        activity.field(R.id.profile_h3_max_tx_mbps).setText("10001")
+
+        activity.save()
+
+        assertTrue("An invalid H3 bandwidth must not create a profile", ProfileStore.get(activity).all().isEmpty())
+        assertEquals(
+            activity.getString(
+                R.string.error_h3_bandwidth_invalid,
+                Profile.MIN_H3_BANDWIDTH_MBPS,
+                Profile.MAX_H3_BANDWIDTH_MBPS,
+            ),
+            ShadowToast.getTextOfLatestToast(),
+        )
+    }
+
+    @Test
+    fun save_rejectsBlankHttp3Bandwidth() {
+        val activity = launch()
+        activity.fillRequired()
+        activity.field(R.id.profile_h3_max_rx_mbps).setText("   ")
+
+        activity.save()
+
+        assertTrue("A blank H3 bandwidth must not create a profile", ProfileStore.get(activity).all().isEmpty())
+        assertEquals(
+            activity.getString(
+                R.string.error_h3_bandwidth_invalid,
+                Profile.MIN_H3_BANDWIDTH_MBPS,
+                Profile.MAX_H3_BANDWIDTH_MBPS,
+            ),
+            ShadowToast.getTextOfLatestToast(),
+        )
     }
 
     @Test
